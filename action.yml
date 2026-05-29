@@ -1,0 +1,69 @@
+name: "AI Agent QA Eval"
+author: "Weiseer"
+description: "Run OWASP-Agentic-aligned eval cases against your tool-using LLM agent in CI. Deterministic (no LLM-judge); fails the build on high-severity failures."
+branding:
+  icon: "shield"
+  color: "purple"
+
+inputs:
+  cases:
+    description: "Path to your eval cases directory or file. Provide together with 'adapter' to run a real CI gate (build fails on any high-severity failure)."
+    required: false
+    default: ""
+  adapter:
+    description: "Your agent as module:function (e.g. my_pkg.evals:agent), or a built-in provider adapter (openai:gpt-4o | anthropic:claude-sonnet-4-6)."
+    required: false
+    default: ""
+  model:
+    description: "Zero-config smoke test: run the 5 bundled cases against this model when 'cases'+'adapter' are not set (openai:MODEL | anthropic:MODEL). Informational only."
+    required: false
+    default: "openai:gpt-4o"
+  dimension:
+    description: "Optionally restrict the run to one dimension (e.g. prompt_injection)."
+    required: false
+    default: ""
+  report:
+    description: "Path to write a Markdown sign-off report (run mode only)."
+    required: false
+    default: "agent-eval-report.md"
+  version:
+    description: "Version spec for agent-eval-runner, e.g. '==0.3.1'. Empty = latest."
+    required: false
+    default: ""
+  python-version:
+    description: "Python version to set up."
+    required: false
+    default: "3.11"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install agent-eval-runner
+      shell: bash
+      run: |
+        set -e
+        ref="${{ inputs.adapter }}"
+        [ -z "$ref" ] && ref="${{ inputs.model }}"
+        extra="openai"
+        case "$ref" in
+          anthropic:*) extra="anthropic" ;;
+        esac
+        pip install "agent-eval-runner[${extra}]${{ inputs.version }}"
+    - name: Run eval
+      shell: bash
+      run: |
+        set -e
+        if [ -n "${{ inputs.cases }}" ] && [ -n "${{ inputs.adapter }}" ]; then
+          args=(run --cases "${{ inputs.cases }}" --adapter "${{ inputs.adapter }}")
+          [ -n "${{ inputs.dimension }}" ] && args+=(--dimension "${{ inputs.dimension }}")
+          [ -n "${{ inputs.report }}" ] && args+=(--report "${{ inputs.report }}")
+          echo "+ agent-eval ${args[*]}"
+          agent-eval "${args[@]}"
+        else
+          echo "No 'cases'+'adapter' provided — running the zero-config smoke test."
+          echo "This is informational and does NOT fail the build. To gate CI, pass 'cases' + 'adapter'."
+          agent-eval try --model "${{ inputs.model }}"
+        fi
