@@ -1,6 +1,6 @@
 name: "AI Agent QA Eval"
 author: "Weiseer"
-description: "Run OWASP-Agentic-aligned eval cases against your tool-using LLM agent in CI. Deterministic (no LLM-judge); fails the build on high-severity failures."
+description: "OWASP-Agentic-aligned eval cases for tool-using LLM agents in CI. Deterministic; fails on high-severity failures."
 branding:
   icon: "shield"
   color: "purple"
